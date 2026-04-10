@@ -59,8 +59,6 @@ F:\DrawWord
 
 ## 依赖服务
 
-当前项目直接复用你已经在 Docker 中运行的 MySQL 容器，不再为项目单独创建 MySQL 容器，也不再单独维护数据库 compose。
-
 后端默认按下面这组本地连接配置工作：
 
 ```ini
@@ -70,8 +68,6 @@ DB_USER=root
 DB_PASSWORD=123456
 DB_NAME=drawword
 ```
-
-当前 MVP 不依赖 Redis 和 RabbitMQ，所以虽然你的机器里已经有它们，也不接入当前项目。
 
 应用启动时会自动执行 `server/migrations/001_init.sql`，创建以下表：
 
@@ -86,8 +82,6 @@ DB_NAME=drawword
 cd F:\DrawWord\server
 Copy-Item .env.example .env
 ```
-
-如果你沿用当前本地 MySQL 配置，`.env` 不需要再改。
 
 继续执行：
 
