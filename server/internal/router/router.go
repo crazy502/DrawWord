@@ -5,11 +5,12 @@ import (
 
 	"drawword/server/internal/card"
 	"drawword/server/internal/review"
+	"drawword/server/internal/wordbook"
 
 	"github.com/gin-gonic/gin"
 )
 
-func New(cardHandler *card.Handler, reviewHandler *review.Handler) *gin.Engine {
+func New(cardHandler *card.Handler, reviewHandler *review.Handler, wordbookHandler *wordbook.Handler) *gin.Engine {
 	engine := gin.New()
 	engine.Use(gin.Logger(), gin.Recovery(), corsMiddleware())
 
@@ -22,6 +23,8 @@ func New(cardHandler *card.Handler, reviewHandler *review.Handler) *gin.Engine {
 		api.POST("/cards", cardHandler.Create)
 		api.GET("/cards", cardHandler.List)
 		api.GET("/cards/:id", cardHandler.GetByID)
+
+		api.GET("/wordbooks/today", wordbookHandler.GetToday)
 
 		api.GET("/reviews/next", reviewHandler.GetNext)
 		api.GET("/reviews/:id/answer", reviewHandler.GetAnswer)

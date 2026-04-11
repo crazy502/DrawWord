@@ -13,6 +13,7 @@ type Repository interface {
 	Create(ctx context.Context, card Card) (Card, error)
 	List(ctx context.Context) ([]Card, error)
 	GetByID(ctx context.Context, id int64) (Card, error)
+	ListStoredWords(ctx context.Context) ([]string, error)
 }
 
 type repository struct {
@@ -87,6 +88,33 @@ func (r *repository) GetByID(ctx context.Context, id int64) (Card, error) {
 		return Card{}, err
 	}
 	return card, nil
+}
+
+func (r *repository) ListStoredWords(ctx context.Context) ([]string, error) {
+	rows, err := r.db.QueryContext(
+		ctx,
+		`SELECT DISTINCT LOWER(word)
+		 FROM cards`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list stored words: %w", err)
+	}
+	defer rows.Close()
+
+	words := make([]string, 0)
+	for rows.Next() {
+		var word string
+		if err := rows.Scan(&word); err != nil {
+			return nil, fmt.Errorf("scan stored word: %w", err)
+		}
+		words = append(words, word)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate stored words: %w", err)
+	}
+
+	return words, nil
 }
 
 type scannable interface {

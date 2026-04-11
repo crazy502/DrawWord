@@ -29,21 +29,22 @@ import { RouterLink } from 'vue-router'
 }
 
 .nav-inner {
-  width: min(1120px, calc(100vw - 32px));
+  width: 100%;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 20px 0;
+  padding: 10px 16px;
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 12px;
   justify-content: space-between;
   align-items: center;
 }
 
 .nav-badge {
   display: inline-block;
-  padding: 6px 10px;
+  padding: 4px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -52,22 +53,22 @@ import { RouterLink } from 'vue-router'
 }
 
 .nav-title {
-  margin: 8px 0 0;
-  font-size: 22px;
+  margin: 4px 0 0;
+  font-size: 18px;
 }
 
 .nav-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 
 .nav-link {
-  padding: 10px 16px;
+  padding: 8px 12px;
   border-radius: 999px;
   color: #334155;
   text-decoration: none;
-  font-weight: 700;
+  font-weight: 600;
   background: rgba(255, 255, 255, 0.8);
   border: 1px solid rgba(226, 232, 240, 0.9);
 }
@@ -76,5 +77,11 @@ import { RouterLink } from 'vue-router'
   color: #fff;
   background: linear-gradient(135deg, #0f766e, #2563eb);
   border-color: transparent;
+}
+
+@media (max-width: 767px) {
+  .nav-badge {
+    display: none;
+  }
 }
 </style>

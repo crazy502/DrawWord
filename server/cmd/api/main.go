@@ -8,6 +8,7 @@ import (
 	"drawword/server/internal/db"
 	"drawword/server/internal/review"
 	"drawword/server/internal/router"
+	"drawword/server/internal/wordbook"
 )
 
 func main() {
@@ -30,11 +31,17 @@ func main() {
 	cardService := card.NewService(cardRepo, cfg.Location)
 	cardHandler := card.NewHandler(cardService)
 
+	wordbookService, err := wordbook.NewService(cardRepo, "data/wordbooks")
+	if err != nil {
+		log.Fatalf("init wordbook service: %v", err)
+	}
+	wordbookHandler := wordbook.NewHandler(wordbookService)
+
 	reviewRepo := review.NewRepository(database)
 	reviewService := review.NewService(reviewRepo, cfg.Location)
 	reviewHandler := review.NewHandler(reviewService)
 
-	engine := router.New(cardHandler, reviewHandler)
+	engine := router.New(cardHandler, reviewHandler, wordbookHandler)
 	if err := engine.Run(":" + cfg.ServerPort); err != nil {
 		log.Fatalf("run server: %v", err)
 	}

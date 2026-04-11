@@ -1,6 +1,19 @@
 <template>
-  <div class="canvas-shell panel">
-    <div class="panel-body canvas-body">
+  <div class="canvas-shell">
+    <div class="canvas-toolbar">
+      <button class="button button-ghost canvas-action" type="button" :disabled="!canUndo" @click="undo">
+        撤回
+      </button>
+      <button class="button button-ghost canvas-action" type="button" :disabled="!canRedo" @click="redo">
+        重做
+      </button>
+      <button class="button button-secondary canvas-action" type="button" :disabled="isEmpty" @click="clear">
+        清空
+      </button>
+      <span class="canvas-meta">有效笔画 {{ strokeCount }}</span>
+    </div>
+
+    <div class="canvas-stage">
       <canvas
         ref="canvasRef"
         class="canvas-board"
@@ -17,20 +30,28 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
-const emit = defineEmits(['stroke-change'])
+const emit = defineEmits(['state-change'])
 
 const canvasRef = ref(null)
 const canvasWidth = 720
 const canvasHeight = 420
-const strokeCount = ref(0)
+const strokes = ref([])
+const redoStack = ref([])
+
+const strokeCount = computed(() => strokes.value.length)
+const isEmpty = computed(() => strokeCount.value === 0)
+const canUndo = computed(() => strokeCount.value > 0)
+const canRedo = computed(() => redoStack.value.length > 0)
 
 let isDrawing = false
 let activePointerId = null
+let currentStroke = []
 
 onMounted(() => {
   resetCanvas()
+  emitState()
 })
 
 function getContext() {
@@ -58,8 +79,15 @@ function resetCanvas() {
   context.fillStyle = '#ffffff'
   context.fillRect(0, 0, canvas.width, canvas.height)
   setupBrush(context)
-  strokeCount.value = 0
-  emit('stroke-change', strokeCount.value)
+}
+
+function emitState() {
+  emit('state-change', {
+    strokeCount: strokeCount.value,
+    isEmpty: isEmpty.value,
+    canUndo: canUndo.value,
+    canRedo: canRedo.value,
+  })
 }
 
 function getCanvasPoint(event) {
@@ -80,6 +108,38 @@ function drawDot(context, point) {
   context.fill()
 }
 
+function drawStroke(context, stroke) {
+  if (!stroke || stroke.length === 0) {
+    return
+  }
+
+  setupBrush(context)
+  if (stroke.length === 1) {
+    drawDot(context, stroke[0])
+    return
+  }
+
+  context.beginPath()
+  context.moveTo(stroke[0].x, stroke[0].y)
+
+  for (let index = 1; index < stroke.length; index += 1) {
+    const point = stroke[index]
+    context.lineTo(point.x, point.y)
+  }
+
+  context.stroke()
+  context.closePath()
+}
+
+function redrawCanvas() {
+  resetCanvas()
+
+  const { context } = getContext()
+  for (const stroke of strokes.value) {
+    drawStroke(context, stroke)
+  }
+}
+
 function handlePointerDown(event) {
   if (event.button !== undefined && event.button !== 0) {
     return
@@ -97,8 +157,7 @@ function handlePointerDown(event) {
 
   isDrawing = true
   activePointerId = event.pointerId
-  strokeCount.value += 1
-  emit('stroke-change', strokeCount.value)
+  currentStroke = [point]
 }
 
 function handlePointerMove(event) {
@@ -110,6 +169,7 @@ function handlePointerMove(event) {
   const point = getCanvasPoint(event)
 
   event.preventDefault()
+  currentStroke.push(point)
   context.lineTo(point.x, point.y)
   context.stroke()
 }
@@ -125,37 +185,120 @@ function handlePointerUp(event) {
   const { context } = getContext()
   context.closePath()
 
+  if (currentStroke.length > 0) {
+    strokes.value.push([...currentStroke])
+    redoStack.value = []
+    emitState()
+  }
+
+  currentStroke = []
   isDrawing = false
   activePointerId = null
 }
 
+function undo() {
+  if (!canUndo.value || isDrawing) {
+    return
+  }
+
+  const stroke = strokes.value.pop()
+  if (!stroke) {
+    return
+  }
+
+  redoStack.value.push(stroke)
+  redrawCanvas()
+  emitState()
+}
+
+function redo() {
+  if (!canRedo.value || isDrawing) {
+    return
+  }
+
+  const stroke = redoStack.value.pop()
+  if (!stroke) {
+    return
+  }
+
+  strokes.value.push(stroke)
+  redrawCanvas()
+  emitState()
+}
+
 function clear() {
+  if (isDrawing) {
+    isDrawing = false
+    activePointerId = null
+    currentStroke = []
+  }
+
+  strokes.value = []
+  redoStack.value = []
   resetCanvas()
+  emitState()
 }
 
 function exportImage() {
   return canvasRef.value?.toDataURL('image/png') || ''
 }
 
+function getStrokeCount() {
+  return strokeCount.value
+}
+
 defineExpose({
+  undo,
+  redo,
   clear,
   exportImage,
+  getStrokeCount,
 })
 </script>
 
 <style scoped>
 .canvas-shell {
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 
-.canvas-body {
-  padding: 18px;
+.canvas-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.canvas-action {
+  min-width: 84px;
+}
+
+.canvas-meta {
+  margin-left: auto;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.canvas-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid #dbe3eb;
+  border-radius: 14px;
+  background: #ffffff;
 }
 
 .canvas-board {
-  width: 100%;
   display: block;
-  border-radius: 18px;
+  width: min(100%, calc(clamp(300px, 48vh, 500px) * 1.7142857));
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 12 / 7;
+  border-radius: 12px;
   border: 1px solid #cbd5e1;
   background:
     linear-gradient(0deg, rgba(226, 232, 240, 0.95) 1px, transparent 1px),
@@ -163,5 +306,16 @@ defineExpose({
     #ffffff;
   background-size: 24px 24px;
   touch-action: none;
+}
+
+@media (max-width: 720px) {
+  .canvas-meta {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .canvas-board {
+    width: 100%;
+  }
 }
 </style>

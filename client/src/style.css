@@ -3,10 +3,7 @@
   line-height: 1.5;
   font-weight: 400;
   color: #1f2937;
-  background:
-    radial-gradient(circle at top left, rgba(34, 197, 94, 0.16), transparent 28%),
-    radial-gradient(circle at top right, rgba(59, 130, 246, 0.12), transparent 26%),
-    #f7f8fb;
+  background: #f3f5f7;
 }
 
 * {
@@ -42,40 +39,42 @@ img {
 }
 
 .page-shell {
-  width: min(1120px, calc(100vw - 32px));
+  width: 100%;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 32px 0 48px;
+  padding: 16px 16px 24px;
 }
 
 .page-header {
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 
 .page-title {
   margin: 0;
-  font-size: 32px;
+  font-size: 28px;
   line-height: 1.15;
 }
 
 .page-subtitle {
-  margin: 10px 0 0;
+  margin: 6px 0 0;
   color: #4b5563;
+  font-size: 14px;
 }
 
 .panel {
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(209, 213, 219, 0.85);
-  border-radius: 24px;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #dde3ea;
+  border-radius: 18px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
 }
 
 .panel-body {
-  padding: 24px;
+  padding: 18px;
 }
 
 .grid-layout {
   display: grid;
-  gap: 24px;
+  gap: 16px;
 }
 
 @media (min-width: 960px) {
@@ -94,9 +93,9 @@ img {
 
 .text-input {
   width: 100%;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border: 1px solid #cbd5e1;
-  border-radius: 14px;
+  border-radius: 12px;
   background: #fff;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -135,7 +134,7 @@ img {
 .button {
   border: none;
   border-radius: 999px;
-  padding: 12px 18px;
+  padding: 10px 16px;
   font-weight: 700;
   transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
@@ -189,7 +188,7 @@ img {
 }
 
 .info-list li {
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-radius: 16px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -216,5 +215,15 @@ img {
 @media (min-width: 840px) {
   .card-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .page-shell {
+    padding: 12px 12px 18px;
+  }
+
+  .page-title {
+    font-size: 24px;
   }
 }
