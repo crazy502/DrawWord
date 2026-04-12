@@ -36,7 +36,6 @@
                 @click="handleSelectRecommendedWord(item)"
               >
                 <span class="recommend-word-text">{{ item.word }}</span>
-                <span class="recommend-word-meta">{{ item.level }} · drawable {{ item.drawable_score }}</span>
               </button>
             </div>
           </div>
@@ -110,8 +109,7 @@
           </div>
 
           <div class="learn-feedback">
-            <p v-if="errorMessage" class="status-text error">{{ errorMessage }}</p>
-            <p v-if="successMessage" class="status-text success">{{ successMessage }}</p>
+            <p class="status-text" :class="feedbackState.type">{{ feedbackState.message }}</p>
           </div>
         </div>
       </section>
@@ -120,12 +118,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createCard } from '../api/cards'
 import { getTodayWords } from '../api/wordbooks'
 import CanvasBoard from '../components/CanvasBoard.vue'
 
 const recommendationCount = 5
+const successFeedbackDuration = 3000
 
 const canvasRef = ref(null)
 const word = ref('')
@@ -138,13 +137,53 @@ const boardState = ref({
 })
 const isLoadingRecommendations = ref(false)
 const isSaving = ref(false)
+const hasInteracted = ref(false)
 const recommendationError = ref('')
-const errorMessage = ref('')
-const successMessage = ref('')
 const lastSavedWord = ref('')
+const transientFeedback = ref(null)
+let successFeedbackTimer = null
 
 const saveDisabled = computed(() => {
   return !word.value.trim() || boardState.value.isEmpty || isSaving.value
+})
+
+const feedbackState = computed(() => {
+  if (transientFeedback.value) {
+    return transientFeedback.value
+  }
+
+  if (!hasInteracted.value) {
+    return {
+      type: 'info',
+      message: '输入单词并完成至少一笔绘制后即可保存。',
+    }
+  }
+
+  if (!word.value.trim() && boardState.value.isEmpty) {
+    return {
+      type: 'info',
+      message: '请输入英文单词，并完成至少一笔绘制。',
+    }
+  }
+
+  if (!word.value.trim()) {
+    return {
+      type: 'info',
+      message: '请先输入英文单词。',
+    }
+  }
+
+  if (boardState.value.isEmpty) {
+    return {
+      type: 'info',
+      message: '请先在画板上完成至少一笔绘制。',
+    }
+  }
+
+  return {
+    type: 'info',
+    message: '当前条件已满足，可以保存卡片。',
+  }
 })
 
 function handleBoardStateChange(state) {
@@ -174,19 +213,19 @@ function handleSelectRecommendedWord(item) {
     canvasRef.value?.clear()
   }
 
+  hasInteracted.value = true
+  clearTransientFeedback()
   word.value = item.word
-  errorMessage.value = ''
-  successMessage.value = ''
 }
 
 async function handleSave() {
   if (saveDisabled.value) {
+    hasInteracted.value = true
     return
   }
 
   isSaving.value = true
-  errorMessage.value = ''
-  successMessage.value = ''
+  clearTransientFeedback()
 
   try {
     const dataUrl = canvasRef.value?.exportImage() || ''
@@ -199,19 +238,68 @@ async function handleSave() {
     })
 
     lastSavedWord.value = response.word
-    successMessage.value = `已保存单词：${response.word}`
     word.value = ''
     canvasRef.value?.clear()
     await loadTodayWords()
+    setTransientFeedback('success', `已保存单词：${response.word}`, successFeedbackDuration)
   } catch (error) {
-    errorMessage.value = error.message || '保存失败，请稍后重试'
+    setTransientFeedback('error', error.message || '保存失败，请稍后重试')
   } finally {
     isSaving.value = false
   }
 }
 
+function setTransientFeedback(type, message, autoClearMs = 0) {
+  clearSuccessFeedbackTimer()
+  transientFeedback.value = { type, message }
+
+  if (autoClearMs > 0) {
+    successFeedbackTimer = window.setTimeout(() => {
+      transientFeedback.value = null
+      successFeedbackTimer = null
+    }, autoClearMs)
+  }
+}
+
+function clearTransientFeedback() {
+  clearSuccessFeedbackTimer()
+  transientFeedback.value = null
+}
+
+function clearSuccessFeedbackTimer() {
+  if (successFeedbackTimer !== null) {
+    window.clearTimeout(successFeedbackTimer)
+    successFeedbackTimer = null
+  }
+}
+
+watch(word, (nextValue, previousValue) => {
+  if (nextValue === previousValue) {
+    return
+  }
+
+  hasInteracted.value = true
+  clearTransientFeedback()
+})
+
+watch(
+  () => boardState.value.strokeCount,
+  (nextValue, previousValue) => {
+    if (nextValue === previousValue) {
+      return
+    }
+
+    hasInteracted.value = true
+    clearTransientFeedback()
+  },
+)
+
 onMounted(() => {
   loadTodayWords()
+})
+
+onBeforeUnmount(() => {
+  clearSuccessFeedbackTimer()
 })
 </script>
 
@@ -314,16 +402,6 @@ onMounted(() => {
   text-overflow: ellipsis;
 }
 
-.recommend-word-meta {
-  display: block;
-  margin-top: 4px;
-  color: #64748b;
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .status-list-compact {
   list-style: none;
   margin: 12px 0 0;
@@ -395,6 +473,10 @@ onMounted(() => {
   display: grid;
   gap: 8px;
   min-height: 20px;
+}
+
+.status-text.info {
+  color: #475569;
 }
 
 @media (max-width: 1023px) {

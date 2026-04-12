@@ -1,13 +1,31 @@
 <template>
   <div class="canvas-shell">
     <div class="canvas-toolbar">
-      <button class="button button-ghost canvas-action" type="button" :disabled="!canUndo" @click="undo">
+      <button
+        class="button button-ghost canvas-action"
+        type="button"
+        :disabled="!canUndo"
+        :title="undoTitle"
+        @click="undo"
+      >
         撤回
       </button>
-      <button class="button button-ghost canvas-action" type="button" :disabled="!canRedo" @click="redo">
+      <button
+        class="button button-ghost canvas-action"
+        type="button"
+        :disabled="!canRedo"
+        :title="redoTitle"
+        @click="redo"
+      >
         重做
       </button>
-      <button class="button button-secondary canvas-action" type="button" :disabled="isEmpty" @click="clear">
+      <button
+        class="button button-secondary canvas-action"
+        type="button"
+        :disabled="isEmpty"
+        :title="clearTitle"
+        @click="clear"
+      >
         清空
       </button>
       <span class="canvas-meta">有效笔画 {{ strokeCount }}</span>
@@ -44,6 +62,9 @@ const strokeCount = computed(() => strokes.value.length)
 const isEmpty = computed(() => strokeCount.value === 0)
 const canUndo = computed(() => strokeCount.value > 0)
 const canRedo = computed(() => redoStack.value.length > 0)
+const undoTitle = computed(() => (canUndo.value ? '撤回上一笔' : '当前没有可撤回内容'))
+const redoTitle = computed(() => (canRedo.value ? '恢复刚刚撤回的笔画' : '当前没有可重做内容'))
+const clearTitle = computed(() => (isEmpty.value ? '当前画板为空' : '清空当前画板'))
 
 let isDrawing = false
 let activePointerId = null

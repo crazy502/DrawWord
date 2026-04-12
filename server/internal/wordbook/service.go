@@ -24,6 +24,7 @@ type learnedWordsRepository interface {
 type Service struct {
 	repo    learnedWordsRepository
 	entries []Entry
+	shuffle func([]Entry)
 }
 
 func NewService(repo learnedWordsRepository, dir string) (*Service, error) {
@@ -35,6 +36,7 @@ func NewService(repo learnedWordsRepository, dir string) (*Service, error) {
 	return &Service{
 		repo:    repo,
 		entries: entries,
+		shuffle: randomShuffle,
 	}, nil
 }
 
@@ -65,10 +67,9 @@ func (s *Service) GetToday(ctx context.Context, count int) ([]Entry, error) {
 		return []Entry{}, nil
 	}
 
-	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
-	rng.Shuffle(len(candidates), func(i, j int) {
-		candidates[i], candidates[j] = candidates[j], candidates[i]
-	})
+	if s.shuffle != nil {
+		s.shuffle(candidates)
+	}
 
 	limit := sanitizeCount(count)
 	if limit > len(candidates) {
@@ -86,6 +87,17 @@ func sanitizeCount(count int) int {
 		return maxTodayCount
 	}
 	return count
+}
+
+func randomShuffle(entries []Entry) {
+	if len(entries) <= 1 {
+		return
+	}
+
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	rng.Shuffle(len(entries), func(i, j int) {
+		entries[i], entries[j] = entries[j], entries[i]
+	})
 }
 
 func loadEntries(dir string) ([]Entry, error) {
