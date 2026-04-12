@@ -67,23 +67,23 @@
 
       <aside class="panel">
         <div class="panel-body">
-          <h3 class="side-title">复习规则</h3>
+          <h3 class="side-title">复习提示</h3>
           <ul class="info-list">
             <li>
               <span class="info-label">认识</span>
-              <strong>interval = interval * 2</strong>
+              <strong>拉开间隔</strong>
             </li>
             <li>
               <span class="info-label">模糊</span>
-              <strong>interval = interval + 1</strong>
+              <strong>很快再复习</strong>
             </li>
             <li>
               <span class="info-label">不认识</span>
-              <strong>interval = 1</strong>
+              <strong>明天再看</strong>
             </li>
             <li>
-              <span class="info-label">答案展示</span>
-              <strong>通过单独接口获取，不在首屏直接返回</strong>
+              <span class="info-label">节奏</span>
+              <strong>先回忆，再评分</strong>
             </li>
           </ul>
         </div>
@@ -159,8 +159,8 @@ async function handleGrade(rating) {
   errorMessage.value = ''
 
   try {
-    await gradeReview(item.value.id, rating)
-    successMessage.value = `已记录：${ratingText(rating)}`
+    const response = await gradeReview(item.value.id, rating)
+    successMessage.value = buildReviewResultMessage(rating, response.nextReview)
     await loadReview()
   } catch (error) {
     errorMessage.value = error.message || '提交复习结果失败'
@@ -171,11 +171,71 @@ async function handleGrade(rating) {
 
 function ratingText(rating) {
   const map = {
-    known: '认识',
-    vague: '模糊',
-    unknown: '不认识',
+    known: '已掌握',
+    vague: '还需要巩固',
+    unknown: '刚开始学习',
   }
   return map[rating] || rating
+}
+
+function buildReviewResultMessage(rating, nextReview) {
+  return `${ratingText(rating)} · ${reviewMomentText(rating, nextReview)}`
+}
+
+function reviewMomentText(rating, nextReview) {
+  const relativeTime = formatRelativeReviewTime(nextReview)
+
+  if (rating === 'known') {
+    return `${relativeTime}再见`
+  }
+
+  if (rating === 'unknown') {
+    return `${relativeTime}再看`
+  }
+
+  return `${relativeTime}复习`
+}
+
+function formatRelativeReviewTime(nextReview) {
+  const targetDate = parseLocalDate(nextReview)
+  if (!targetDate) {
+    return '之后'
+  }
+
+  const today = startOfDay(new Date())
+  const diffDays = Math.round((targetDate.getTime() - today.getTime()) / 86400000)
+
+  if (diffDays <= 0) {
+    return '今天'
+  }
+  if (diffDays === 1) {
+    return '明天'
+  }
+  if (diffDays === 2) {
+    return '后天'
+  }
+  if (diffDays >= 7 && diffDays <= 9) {
+    return '下周'
+  }
+
+  return `${diffDays}天后`
+}
+
+function parseLocalDate(value) {
+  if (!value) {
+    return null
+  }
+
+  const parts = value.split('-').map(Number)
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return null
+  }
+
+  return new Date(parts[0], parts[1] - 1, parts[2])
+}
+
+function startOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }
 
 onMounted(() => {

@@ -1,34 +1,39 @@
 <template>
   <div class="canvas-shell">
     <div class="canvas-toolbar">
-      <button
-        class="button button-ghost canvas-action"
-        type="button"
-        :disabled="!canUndo"
-        :title="undoTitle"
-        @click="undo"
-      >
-        撤回
-      </button>
-      <button
-        class="button button-ghost canvas-action"
-        type="button"
-        :disabled="!canRedo"
-        :title="redoTitle"
-        @click="redo"
-      >
-        重做
-      </button>
-      <button
-        class="button button-secondary canvas-action"
-        type="button"
-        :disabled="isEmpty"
-        :title="clearTitle"
-        @click="clear"
-      >
-        清空
-      </button>
-      <span class="canvas-meta">有效笔画 {{ strokeCount }}</span>
+      <div class="canvas-actions">
+        <button
+          class="button button-ghost canvas-action"
+          type="button"
+          :disabled="!canUndo"
+          :title="undoTitle"
+          @click="undo"
+        >
+          撤回
+        </button>
+        <button
+          class="button button-ghost canvas-action"
+          type="button"
+          :disabled="!canRedo"
+          :title="redoTitle"
+          @click="redo"
+        >
+          重做
+        </button>
+        <button
+          class="button button-secondary canvas-action"
+          type="button"
+          :disabled="isEmpty"
+          :title="clearTitle"
+          @click="clear"
+        >
+          清空
+        </button>
+      </div>
+      <div class="canvas-meta" :class="{ 'is-empty': isEmpty }">
+        <span class="canvas-meta-label">有效笔画</span>
+        <strong class="canvas-meta-value">{{ strokeCount }}</strong>
+      </div>
     </div>
 
     <div class="canvas-stage">
@@ -288,19 +293,45 @@ defineExpose({
 .canvas-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
   align-items: center;
 }
 
+.canvas-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .canvas-action {
-  min-width: 84px;
+  min-width: 78px;
 }
 
 .canvas-meta {
-  margin-left: auto;
-  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
   font-size: 13px;
   font-weight: 700;
+}
+
+.canvas-meta-label {
+  white-space: nowrap;
+}
+
+.canvas-meta-value {
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.canvas-meta.is-empty .canvas-meta-value {
+  color: #64748b;
 }
 
 .canvas-stage {
@@ -332,7 +363,7 @@ defineExpose({
 @media (max-width: 720px) {
   .canvas-meta {
     width: 100%;
-    margin-left: 0;
+    justify-content: space-between;
   }
 
   .canvas-board {

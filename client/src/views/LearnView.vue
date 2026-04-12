@@ -32,6 +32,8 @@
                 v-for="item in todayWords"
                 :key="item.word"
                 class="recommend-word"
+                :class="{ 'is-active': isRecommendedActive(item) }"
+                :aria-pressed="isRecommendedActive(item)"
                 type="button"
                 @click="handleSelectRecommendedWord(item)"
               >
@@ -46,11 +48,13 @@
             <label class="form-label" for="word-input">英文单词</label>
             <input
               id="word-input"
+              ref="wordInputRef"
               v-model="word"
               class="text-input"
               type="text"
               autocomplete="off"
               placeholder="例如：apple"
+              @input="handleWordInput"
             />
             <p class="helper-text">如果当前画板不为空，切换推荐词会先确认并清空画板，避免词和图不一致。</p>
           </div>
@@ -69,16 +73,12 @@
                 <strong class="status-value">{{ boardState.strokeCount }} 笔</strong>
               </li>
               <li class="status-row">
-                <span class="status-key">保存条件</span>
-                <strong class="status-value">输入单词 + 至少一笔</strong>
-              </li>
-              <li class="status-row">
-                <span class="status-key">推荐来源</span>
-                <strong class="status-value">本地词书</strong>
+                <span class="status-key">保存状态</span>
+                <strong class="status-value">{{ saveStatusLabel }}</strong>
               </li>
               <li v-if="lastSavedWord" class="status-row">
                 <span class="status-key">最近保存</span>
-                <strong class="status-value">{{ lastSavedWord }}</strong>
+                <strong class="status-value status-value-subtle">{{ lastSavedWord }}</strong>
               </li>
             </ul>
           </div>
@@ -102,6 +102,7 @@
             <div class="learn-action-summary">
               <span class="learn-action-label">当前待保存单词</span>
               <strong class="learn-action-word">{{ word.trim() ? word.trim() : '未填写' }}</strong>
+              <span class="learn-action-hint">{{ actionHint }}</span>
             </div>
             <button class="button button-primary save-button" type="button" :disabled="saveDisabled" @click="handleSave">
               {{ isSaving ? '保存中...' : '保存卡片' }}
@@ -118,7 +119,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createCard } from '../api/cards'
 import { getTodayWords } from '../api/wordbooks'
 import CanvasBoard from '../components/CanvasBoard.vue'
@@ -127,8 +128,10 @@ const recommendationCount = 5
 const successFeedbackDuration = 3000
 
 const canvasRef = ref(null)
+const wordInputRef = ref(null)
 const word = ref('')
 const todayWords = ref([])
+const selectedRecommendedWord = ref('')
 const boardState = ref({
   strokeCount: 0,
   isEmpty: true,
@@ -145,6 +148,46 @@ let successFeedbackTimer = null
 
 const saveDisabled = computed(() => {
   return !word.value.trim() || boardState.value.isEmpty || isSaving.value
+})
+
+const saveStatusLabel = computed(() => {
+  if (isSaving.value) {
+    return '保存中'
+  }
+
+  if (!word.value.trim() && boardState.value.isEmpty) {
+    return '等待输入和绘制'
+  }
+
+  if (!word.value.trim()) {
+    return '等待输入单词'
+  }
+
+  if (boardState.value.isEmpty) {
+    return '等待至少一笔绘制'
+  }
+
+  return '可以保存'
+})
+
+const actionHint = computed(() => {
+  if (isSaving.value) {
+    return '正在保存当前卡片'
+  }
+
+  if (!word.value.trim() && boardState.value.isEmpty) {
+    return '先输入单词并画至少一笔'
+  }
+
+  if (!word.value.trim()) {
+    return '先输入英文单词'
+  }
+
+  if (boardState.value.isEmpty) {
+    return '再画至少一笔即可保存'
+  }
+
+  return '可以直接保存当前卡片'
 })
 
 const feedbackState = computed(() => {
@@ -190,6 +233,25 @@ function handleBoardStateChange(state) {
   boardState.value = state
 }
 
+function normalizeWord(value) {
+  return value.trim().toLowerCase()
+}
+
+function focusWordInput() {
+  nextTick(() => {
+    wordInputRef.value?.focus()
+  })
+}
+
+function isRecommendedActive(item) {
+  const selected = normalizeWord(selectedRecommendedWord.value)
+  if (!selected) {
+    return false
+  }
+
+  return selected === normalizeWord(item.word) && selected === normalizeWord(word.value)
+}
+
 async function loadTodayWords() {
   isLoadingRecommendations.value = true
   recommendationError.value = ''
@@ -204,6 +266,15 @@ async function loadTodayWords() {
   }
 }
 
+function handleWordInput() {
+  hasInteracted.value = true
+  clearTransientFeedback()
+
+  if (selectedRecommendedWord.value && normalizeWord(word.value) !== normalizeWord(selectedRecommendedWord.value)) {
+    selectedRecommendedWord.value = ''
+  }
+}
+
 function handleSelectRecommendedWord(item) {
   if (!boardState.value.isEmpty) {
     const confirmed = window.confirm(`当前画板已有内容，切换到“${item.word}”会清空画板。是否继续？`)
@@ -215,7 +286,9 @@ function handleSelectRecommendedWord(item) {
 
   hasInteracted.value = true
   clearTransientFeedback()
+  selectedRecommendedWord.value = item.word
   word.value = item.word
+  focusWordInput()
 }
 
 async function handleSave() {
@@ -238,10 +311,12 @@ async function handleSave() {
     })
 
     lastSavedWord.value = response.word
+    selectedRecommendedWord.value = ''
     word.value = ''
     canvasRef.value?.clear()
     await loadTodayWords()
     setTransientFeedback('success', `已保存单词：${response.word}`, successFeedbackDuration)
+    focusWordInput()
   } catch (error) {
     setTransientFeedback('error', error.message || '保存失败，请稍后重试')
   } finally {
@@ -273,15 +348,6 @@ function clearSuccessFeedbackTimer() {
   }
 }
 
-watch(word, (nextValue, previousValue) => {
-  if (nextValue === previousValue) {
-    return
-  }
-
-  hasInteracted.value = true
-  clearTransientFeedback()
-})
-
 watch(
   () => boardState.value.strokeCount,
   (nextValue, previousValue) => {
@@ -296,6 +362,7 @@ watch(
 
 onMounted(() => {
   loadTodayWords()
+  focusWordInput()
 })
 
 onBeforeUnmount(() => {
@@ -392,6 +459,12 @@ onBeforeUnmount(() => {
   text-align: left;
 }
 
+.recommend-word.is-active {
+  border-color: #2563eb;
+  background: #eff6ff;
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.12);
+}
+
 .recommend-word-text {
   display: block;
   color: #0f172a;
@@ -436,6 +509,12 @@ onBeforeUnmount(() => {
   word-break: break-word;
 }
 
+.status-value-subtle {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .learn-canvas-wrap {
   min-width: 0;
 }
@@ -452,7 +531,7 @@ onBeforeUnmount(() => {
 
 .learn-action-summary {
   display: grid;
-  gap: 2px;
+  gap: 4px;
 }
 
 .learn-action-label {
@@ -465,6 +544,11 @@ onBeforeUnmount(() => {
   font-size: 16px;
 }
 
+.learn-action-hint {
+  color: #64748b;
+  font-size: 13px;
+}
+
 .save-button {
   min-width: 140px;
 }
@@ -475,8 +559,30 @@ onBeforeUnmount(() => {
   min-height: 20px;
 }
 
+.learn-feedback .status-text {
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
 .status-text.info {
   color: #475569;
+}
+
+.learn-feedback .status-text.info {
+  border-color: #e2e8f0;
+  background: #f8fafc;
+}
+
+.learn-feedback .status-text.success {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.learn-feedback .status-text.error {
+  border-color: #fecaca;
+  background: #fef2f2;
 }
 
 @media (max-width: 1023px) {
